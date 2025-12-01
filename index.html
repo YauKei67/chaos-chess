@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>五子象乱 | Chaos Chess</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #84fab0 0%, #8fd3f4 100%);
+            --glass-bg: rgba(255, 255, 255, 0.85);
+            --primary: #4FACFE;
+            --secondary: #FF5858;
+            --text-main: #2d3436;
+            --shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+        }
+
+        body {
+            font-family: 'Fredoka', sans-serif; /* 圆润可爱的字体 */
+            background-image: var(--bg-gradient);
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: var(--text-main);
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin: 20px 0 10px;
+            color: #fff;
+            text-shadow: 2px 2px 0px rgba(0,0,0,0.1);
+            letter-spacing: 2px;
+        }
+
+        /* 卡片容器 */
+        .card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(8px);
+            border-radius: 24px;
+            padding: 24px;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: var(--shadow);
+            margin-bottom: 20px;
+            transition: transform 0.3s ease;
+        }
+
+        /* 按钮样式 */
+        .btn {
+            background: linear-gradient(90deg, #4facfe 0%, #00f2fe 100%);
+            border: none;
+            border-radius: 50px;
+            padding: 12px 24px;
+            color: white;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(79, 172, 254, 0.4);
+            transition: all 0.2s;
+            width: 100%;
+            margin-top: 10px;
+        }
+        .btn:active { transform: scale(0.95); }
+        .btn.secondary {
+            background: linear-gradient(90deg, #ff9a9e 0%, #fecfef 99%, #fecfef 100%);
+            box-shadow: 0 4px 15px rgba(255, 154, 158, 0.4);
+            color: #fff;
+        }
+        .btn.outline {
+            background: transparent;
+            border: 2px solid #4facfe;
+            color: #4facfe;
+            box-shadow: none;
+        }
+
+        /* 输入框 */
+        input {
+            width: 100%;
+            padding: 12px 0;
+            border: 2px solid #eee;
+            border-radius: 12px;
+            text-align: center;
+            font-size: 1.1rem;
+            outline: none;
+            transition: border 0.3s;
+            background: rgba(255,255,255,0.9);
+            margin-bottom: 10px;
+            box-sizing: border-box;
+            color: #555;
+            font-family: 'Fredoka', sans-serif;
+        }
+        input:focus { border-color: var(--primary); }
+
+        /* 游戏区域 */
+        #game-area { display: none; width: 100%; display: flex; flex-direction: column; align-items: center; }
+        
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            max-width: 600px;
+            margin-bottom: 15px;
+            padding: 0 20px;
+            box-sizing: border-box;
+        }
+        
+        .player-badge {
+            background: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+        .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+        .bg-p1 { background: #4FACFE; } /* P1 蓝色 */
+        .bg-p2 { background: #FF5858; } /* P2 红色 */
+        
+        .turn-indicator {
+            background: #fff;
+            padding: 5px 15px;
+            border-radius: 15px;
+            font-size: 0.9rem;
+            color: #888;
+        }
+        .active-turn { color: var(--text-main); font-weight: bold; transform: scale(1.1); transition: 0.3s; }
+
+        canvas {
+            background: rgba(255, 255, 255, 0.6);
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            max-width: 95vw;
+            touch-action: none;
+            cursor: pointer;
+        }
+
+        /* ID 显示区 */
+        .id-box {
+            background: #f1f2f6;
+            padding: 10px;
+            border-radius: 12px;
+            font-family: monospace;
+            font-size: 1.2rem;
+            color: var(--primary);
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+            word-break: break-all;
+        }
+
+        .hidden { display: none !important; }
+        
+        /* 弹窗 */
+        .toast {
+            position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+            background: #333; color: white; padding: 10px 20px; border-radius: 30px;
+            opacity: 0; pointer-events: none; transition: 0.3s; z-index: 999;
+        }
+
+        /* 游戏规则提示 */
+        .tips { font-size: 0.8rem; color: #666; text-align: center; margin-top: 10px; line-height: 1.5; }
+    </style>
+</head>
+<body>
+
+    <h1>五子象乱</h1>
+
+    <!-- 连接大厅 -->
+    <div id="lobby" class="card">
+        <div style="text-align: center;">
+            <p style="margin-top:0; color:#888;">邀请好友在线对战</p>
+            
+            <div class="id-box" id="my-id">正在获取连接ID...</div>
+            <button class="btn outline" onclick="copyId()" style="margin-bottom: 20px;">复制我的 ID</button>
+            
+            <div style="border-top: 1px dashed #ccc; margin: 20px 0;"></div>
+            
+            <input type="text" id="friend-id" placeholder="粘贴好友的 ID">
+            <button class="btn secondary" id="connect-btn" onclick="connectFriend()">连接好友 (我是后手)</button>
+            
+            <div class="tips">
+                玩法：连5胜 | 2回合变身<br>
+                等待者为先手(蓝)，连接者为后手(红)
+            </div>
+        </div>
+    </div>
+
+    <!-- 游戏界面 -->
+    <div id="game-area" class="hidden">
+        <div class="status-bar">
+            <div class="player-badge">
+                <span class="dot bg-p1"></span> 
+                <span id="p1-name">黑方</span>
+            </div>
+            <div class="turn-indicator" id="turn-display">等待开始...</div>
+            <div class="player-badge">
+                <span class="dot bg-p2"></span> 
+                <span id="p2-name">红方</span>
+            </div>
+        </div>
+
+        <canvas id="board" width="640" height="640"></canvas>
+        
+        <div class="card" style="margin-top: 20px; padding: 15px; width: auto;">
+            <button class="btn" onclick="location.reload()" style="background: #a4b0be; margin:0;">退出 / 重来</button>
+        </div>
+    </div>
+
+    <div class="toast" id="toast">提示信息</div>
+
+<script>
+    // --- UI 工具 ---
+    function showToast(msg) {
+        const t = document.getElementById('toast');
+        t.innerText = msg;
+        t.style.opacity = 1;
+        setTimeout(() => t.style.opacity = 0, 2000);
+    }
+
+    // --- P2P 网络逻辑 ---
+    let peer, conn;
+    let myId = "";
+    let amIHost = false; // 主机(先手)
+    let myRole = 0; // 1:Blue(P1), 2:Red(P2)
+
+    function initPeer() {
+        peer = new Peer(null, { debug: 1 });
+        
+        peer.on('open', (id) => {
+            myId = id;
+            document.getElementById('my-id').innerText = id;
+        });
+
+        // 被连接（做主机，先手）
+        peer.on('connection', (c) => {
+            if (conn) { c.close(); return; }
+            conn = c;
+            amIHost = true;
+            myRole = 1;
+            setupConn();
+            showToast("好友已连接！游戏开始");
+            // 延时一下发开始信号，确保对方准备好
+            setTimeout(() => {
+                sendData({ type: 'start' });
+                startGame();
+            }, 500);
+        });
+
+        peer.on('error', (err) => showToast("连接错误: " + err.type));
+    }
+
+    function connectFriend() {
+        const fid = document.getElementById('friend-id').value.trim();
+        if (!fid) return showToast("请输入好友ID");
+        if (fid === myId) return showToast("不能连接自己");
+        
+        const btn = document.getElementById('connect-btn');
+        btn.innerText = "连接中...";
+        btn.disabled = true;
+
+        conn = peer.connect(fid);
+        amIHost = false;
+        myRole = 2; // 客机，后手
+        setupConn();
+    }
+
+    function setupConn() {
+        conn.on('open', () => {
+            document.getElementById('lobby').classList.add('hidden');
+            document.getElementById('game-area').classList.remove('hidden');
+            document.getElementById('game-area').style.display = 'flex';
+        });
+        
+        conn.on('data', (data) => {
+            handleData(data);
+        });
+        
+        conn.on('close', () => {
+            alert("对方断开连接");
+            location.reload();
+        });
+    }
+
+    function sendData(data) {
+        if (conn && conn.open) conn.send(data);
+    }
+
+    function copyId() {
+        navigator.clipboard.writeText(myId);
+        showToast("ID 已复制！");
+    }
+
+    // --- 游戏核心逻辑 ---
+    const GRID_SIZE = 15;
+    const PADDING = 30;
+    let CELL_SIZE = 40; // 动态计算
+    
+    // 棋子定义
+    const TYPES = { STONE: 0, ROOK: 1, KNIGHT: 2, CANNON: 3, ELEPHANT: 4, GUARD: 5, PAWN: 6 };
+    const LABELS = { 1:"车", 2:"马", 3:"炮", 4:"象", 5:"士", 6:"兵" };
+    
+    let board = [];
+    let turn = 1; // 1 or 2
+    let turnCount = 0;
+    let activeGame = false;
+    let selected = null;
+    let lastMove = null;
+
+    const canvas = document.getElementById('board');
+    const ctx = canvas.getContext('2d');
+
+    // 响应式画布
+    function resizeCanvas() {
+        const maxWidth = Math.min(window.innerWidth * 0.95, 600);
+        canvas.width = maxWidth;
+        canvas.height = maxWidth;
+        canvas.style.width = maxWidth + "px";
+        canvas.style.height = maxWidth + "px";
+        CELL_SIZE = (maxWidth - PADDING * 2) / (GRID_SIZE - 1);
+        draw();
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    function startGame() {
+        board = Array.from({length: GRID_SIZE}, () => Array(GRID_SIZE).fill(null));
+        turn = 1;
+        turnCount = 0;
+        activeGame = true;
+        selected = null;
+        lastMove = null;
+        
+        document.getElementById('p1-name').innerText = amIHost ? "我 (先手)" : "对手";
+        document.getElementById('p2-name').innerText = !amIHost ? "我 (后手)" : "对手";
+        
+        resizeCanvas();
+        updateUI();
+    }
+
+    function handleData(data) {
+        if (data.type === 'start') {
+            startGame();
+        } else if (data.type === 'move') {
+            // 收到对手移动
+            const p = board[data.fy][data.fx];
+            board[data.ty][data.tx] = p;
+            board[data.fy][data.fx] = null;
+            lastMove = { x: data.tx, y: data.ty, fx: data.fx, fy: data.fy, type: 'move' };
+            nextTurn();
+        } else if (data.type === 'place') {
+            // 收到对手落子
+            board[data.y][data.x] = { player: turn, type: TYPES.STONE, birth: turnCount };
+            lastMove = { x: data.x, y: data.y, type: 'place' };
+            nextTurn();
+        }
+    }
+
+    function nextTurn() {
+        checkWin();
+        if(!activeGame) return;
+        
+        turn = turn === 1 ? 2 : 1;
+        turnCount++;
+        selected = null;
+        transformPieces();
+        updateUI();
+        draw();
+    }
+
+    function transformPieces() {
+        // 使用确定的伪随机，保证双方同步
+        // 种子 = x + y * 15 + turnCount * 7
+        for(let y=0; y<GRID_SIZE; y++){
+            for(let x=0; x<GRID_SIZE; x++){
+                const p = board[y][x];
+                if(p && p.type === TYPES.STONE && turnCount - p.birth >= 2) {
+                    const seed = (x + y * GRID_SIZE + turnCount * 7) % 100;
+                    if(seed < 35) p.type = TYPES.PAWN;
+                    else if(seed < 50) p.type = TYPES.KNIGHT;
+                    else if(seed < 65) p.type = TYPES.CANNON;
+                    else if(seed < 80) p.type = TYPES.ROOK;
+                    else if(seed < 90) p.type = TYPES.ELEPHANT;
+                    else p.type = TYPES.GUARD;
+                }
+            }
+        }
+    }
+
+    function updateUI() {
+        const txt = document.getElementById('turn-display');
+        const isMyTurn = turn === myRole;
+        txt.innerText = isMyTurn ? "轮到你了！" : "对手思考中...";
+        txt.className = "turn-indicator " + (isMyTurn ? "active-turn" : "");
+    }
+
+    // --- 交互处理 ---
+    function handleInput(e) {
+        if (!activeGame || turn !== myRole) return;
+        e.preventDefault();
+
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        
+        // 精确计算坐标
+        const scale = canvas.width / rect.width;
+        const x = Math.floor(( (clientX - rect.left) * scale - PADDING + CELL_SIZE/2 ) / CELL_SIZE);
+        const y = Math.floor(( (clientY - rect.top) * scale - PADDING + CELL_SIZE/2 ) / CELL_SIZE);
+
+        if (x < 0 || x >= GRID_SIZE || y < 0 || y >= GRID_SIZE) return;
+
+        const cell = board[y][x];
+
+        // 逻辑：选中 / 移动 / 落子
+        if (selected) {
+            // 点击自己取消
+            if (cell && cell.player === myRole && cell.x === selected.x && cell.y === selected.y) {
+                selected = null; draw(); return;
+            }
+            // 尝试移动
+            const moves = getValidMoves(selected.x, selected.y, board[selected.y][selected.x]);
+            const valid = moves.find(m => m.x === x && m.y === y);
+            
+            if (valid) {
+                // 执行移动并发送
+                const p = board[selected.y][selected.x];
+                board[y][x] = p;
+                board[selected.y][selected.x] = null;
+                lastMove = { x, y, fx: selected.x, fy: selected.y, type: 'move' };
+                sendData({ type: 'move', fx: selected.x, fy: selected.y, tx: x, ty: y });
+                nextTurn();
+            } else {
+                // 换选
+                if (cell && cell.player === myRole && cell.type !== TYPES.STONE) {
+                    selected = {x, y}; draw();
+                } else {
+                    selected = null; draw();
+                }
+            }
+        } else {
+            if (!cell) {
+                // 落子
+                board[y][x] = { player: myRole, type: TYPES.STONE, birth: turnCount };
+                lastMove = { x, y, type: 'place' };
+                sendData({ type: 'place', x, y });
+                nextTurn();
+            } else if (cell.player === myRole && cell.type !== TYPES.STONE) {
+                selected = {x, y}; draw();
+            }
+        }
+    }
+
+    canvas.addEventListener('mousedown', handleInput);
+    canvas.addEventListener('touchstart', handleInput, {passive: false});
+
+    // --- 绘图逻辑 (美化版) ---
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        // 1. 画网格
+        ctx.beginPath();
+        ctx.strokeStyle = "rgba(0,0,0,0.1)";
+        ctx.lineWidth = 1;
+        for (let i = 0; i < GRID_SIZE; i++) {
+            const pos = PADDING + i * CELL_SIZE;
+            // 横线
+            ctx.moveTo(PADDING, pos); ctx.lineTo(canvas.width - PADDING, pos);
+            // 竖线
+            ctx.moveTo(pos, PADDING); ctx.lineTo(pos, canvas.height - PADDING);
+        }
+        ctx.stroke();
+        
+        // 5个天元点
+        ctx.fillStyle = "rgba(0,0,0,0.2)";
+        [3, 7, 11].forEach(gx => {
+            [3, 7, 11].forEach(gy => {
+                ctx.beginPath();
+                ctx.arc(PADDING + gx*CELL_SIZE, PADDING + gy*CELL_SIZE, 3, 0, 6.28);
+                ctx.fill();
+            });
+        });
+
+        // 2. 画高亮 (Last Move)
+        if (lastMove) {
+            const lx = PADDING + lastMove.x * CELL_SIZE;
+            const ly = PADDING + lastMove.y * CELL_SIZE;
+            // 柔和的光晕
+            ctx.save();
+            ctx.shadowColor = "#FFD700";
+            ctx.shadowBlur = 15;
+            ctx.fillStyle = "rgba(255, 215, 0, 0.3)";
+            ctx.beginPath(); ctx.arc(lx, ly, CELL_SIZE/2, 0, 6.28); ctx.fill();
+            ctx.restore();
+            
+            if (lastMove.type === 'move') {
+                ctx.beginPath();
+                ctx.strokeStyle = "rgba(0,0,0,0.1)";
+                ctx.lineWidth = 2;
+                ctx.setLineDash([5, 5]);
+                ctx.moveTo(PADDING + lastMove.fx * CELL_SIZE, PADDING + lastMove.fy * CELL_SIZE);
+                ctx.lineTo(lx, ly);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+        }
+
+        // 3. 画选中和提示
+        if (selected) {
+            const sx = PADDING + selected.x * CELL_SIZE;
+            const sy = PADDING + selected.y * CELL_SIZE;
+            ctx.fillStyle = "rgba(79, 172, 254, 0.4)"; // 主色半透明
+            ctx.beginPath(); ctx.arc(sx, sy, CELL_SIZE/2, 0, 6.28); ctx.fill();
+            
+            // 提示点
+            const moves = getValidMoves(selected.x, selected.y, board[selected.y][selected.x]);
+            ctx.fillStyle = "rgba(79, 172, 254, 0.6)";
+            moves.forEach(m => {
+                ctx.beginPath();
+                ctx.arc(PADDING + m.x*CELL_SIZE, PADDING + m.y*CELL_SIZE, 6, 0, 6.28);
+                ctx.fill();
+            });
+        }
+
+        // 4. 画棋子 (Flat UI Style)
+        for (let y = 0; y < GRID_SIZE; y++) {
+            for (let x = 0; x < GRID_SIZE; x++) {
+                const p = board[y][x];
+                if (p) drawPiece(x, y, p);
+            }
+        }
+    }
+
+    function drawPiece(x, y, p) {
+        const cx = PADDING + x * CELL_SIZE;
+        const cy = PADDING + y * CELL_SIZE;
+        const r = CELL_SIZE / 2 - 2;
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        
+        // 颜色配置
+        if (p.player === 1) { // 蓝方
+            ctx.fillStyle = "#4FACFE"; 
+            ctx.shadowColor = "rgba(79, 172, 254, 0.5)";
+        } else { // 红方
+            ctx.fillStyle = "#FF5858";
+            ctx.shadowColor = "rgba(255, 88, 88, 0.5)";
+        }
+        ctx.shadowBlur = 5;
+        ctx.shadowOffsetX = 2;
+        ctx.shadowOffsetY = 2;
+        ctx.fill();
+        ctx.shadowColor = "transparent"; // 重置阴影
+
+        // 如果是象棋，画文字
+        if (p.type !== TYPES.STONE) {
+            ctx.fillStyle = "#fff";
+            ctx.font = "bold " + (CELL_SIZE*0.5) + "px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(LABELS[p.type], cx, cy);
+        } else {
+            // 普通棋子加个高光
+            ctx.fillStyle = "rgba(255,255,255,0.3)";
+            ctx.beginPath();
+            ctx.arc(cx - r*0.3, cy - r*0.3, r*0.2, 0, Math.PI*2);
+            ctx.fill();
+        }
+    }
+
+    // --- 象棋规则简化版 ---
+    function getValidMoves(x, y, p) {
+        let ms = [];
+        const add = (tx, ty) => {
+            if(tx>=0 && tx<GRID_SIZE && ty>=0 && ty<GRID_SIZE) {
+                const t = board[ty][tx];
+                if(!t || t.player !== p.player) ms.push({x:tx, y:ty});
+            }
+        };
+        const scan = (dx, dy, isCannon) => {
+            let jump = false; let tx = x+dx, ty = y+dy;
+            while(tx>=0 && tx<GRID_SIZE && ty>=0 && ty<GRID_SIZE){
+                const t = board[ty][tx];
+                if(!t) { if(!jump || !isCannon) ms.push({x:tx,y:ty}); }
+                else {
+                    if(!isCannon) { if(t.player!==p.player) ms.push({x:tx,y:ty}); break; }
+                    else { if(!jump) jump=true; else { if(t.player!==p.player) ms.push({x:tx,y:ty}); break; } }
+                }
+                tx+=dx; ty+=dy;
+            }
+        };
+        if(p.type===TYPES.ROOK) [[0,1],[0,-1],[1,0],[-1,0]].forEach(d=>scan(d[0],d[1],false));
+        else if(p.type===TYPES.CANNON) [[0,1],[0,-1],[1,0],[-1,0]].forEach(d=>scan(d[0],d[1],true));
+        else if(p.type===TYPES.PAWN || p.type===TYPES.GUARD) [[0,1],[0,-1],[1,0],[-1,0]].forEach(d=>add(x+d[0],y+d[1]));
+        else if(p.type===TYPES.ELEPHANT) [[2,2],[2,-2],[-2,2],[-2,-2]].forEach(d=>{ 
+            const mx=x+d[0]/2, my=y+d[1]/2;
+            if(mx>=0 && mx<GRID_SIZE && my>=0 && my<GRID_SIZE && !board[my][mx]) add(x+d[0],y+d[1]);
+        });
+        else if(p.type===TYPES.KNIGHT) {
+            [{dx:1,dy:2,lx:0,ly:1},{dx:-1,dy:2,lx:0,ly:1},{dx:1,dy:-2,lx:0,ly:-1},{dx:-1,dy:-2,lx:0,ly:-1},
+             {dx:2,dy:1,lx:1,ly:0},{dx:2,dy:-1,lx:1,ly:0},{dx:-2,dy:1,lx:-1,ly:0},{dx:-2,dy:-1,lx:-1,ly:0}]
+             .forEach(m=>{
+                const lx=x+m.lx, ly=y+m.ly;
+                if(lx>=0 && lx<GRID_SIZE && ly>=0 && ly<GRID_SIZE && !board[ly][lx]) add(x+m.dx, y+m.dy);
+             });
+        }
+        return ms;
+    }
+
+    function checkWin() {
+        const check = (pl) => {
+            const ds = [[1,0],[0,1],[1,1],[1,-1]];
+            for(let y=0;y<GRID_SIZE;y++) for(let x=0;x<GRID_SIZE;x++) {
+                if(board[y][x] && board[y][x].player===pl) {
+                    for(let d of ds) {
+                        let c=1;
+                        for(let k=1;k<5;k++) {
+                            const nx=x+d[0]*k, ny=y+d[1]*k;
+                            if(nx>=0&&nx<GRID_SIZE&&ny>=0&&ny<GRID_SIZE&&board[ny][nx]&&board[ny][nx].player===pl) c++; else break;
+                        }
+                        if(c>=5) return true;
+                    }
+                }
+            }
+            return false;
+        };
+        if(check(1)) endGame(1);
+        else if(check(2)) endGame(2);
+    }
+
+    function endGame(winner) {
+        activeGame = false;
+        const msg = winner === 1 ? "蓝方获胜！" : "红方获胜！";
+        showToast(msg);
+        setTimeout(() => alert(msg), 500);
+    }
+
+    initPeer();
+</script>
+</body>
+</html>
